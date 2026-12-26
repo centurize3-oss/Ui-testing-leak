@@ -3266,7 +3266,7 @@ local function writeAutoload(name)
 end
 
 function Window:BuildSettings(tab)
-	-- Left: menu options, then configs. Right: themes.
+	-- Left: menu options, then themes. Right: configs.
 	local menu = tab:Section({ Name = "Menu", Icon = "gear", Side = 1 })
 	local menuBind = menu:Keybind({ Name = "Menu Key", Default = self.MenuKey, NoSave = true })
 	menuBind.OnKeyChanged = function() self.MenuKey = menuBind.Key end
@@ -3275,7 +3275,7 @@ function Window:BuildSettings(tab)
 	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Inter", NoSave = true, Callback = function(value) self:SetFont(value) end })
 	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
 
-	local theming = tab:Section({ Name = "Themes", Icon = "palette", Side = 2 })
+	local theming = tab:Section({ Name = "Themes", Icon = "palette", Side = 1 })
 	for _, pair in ThemeKeys do
 		local key = pair[2]
 		local color = theming:Colorpicker({ Name = pair[1], Default = Current[key], NoSave = true, Callback = function(value) self:SetThemeColor(key, value) end })
@@ -3289,7 +3289,7 @@ function Window:BuildSettings(tab)
 	local saved = readAutoload()
 	local autoloadOn, autoloadName = saved ~= nil, saved
 	local autoloadList
-	local profiles = tab:Section({ Name = "Profiles", Icon = "cube", Side = 1 })
+	local profiles = tab:Section({ Name = "Profiles", Icon = "cube", Side = 2 })
 	profiles:Label({ Name = "Configs" })
 	local listbox = profiles:Listbox({ Height = 177, Empty = "No configs yet", Options = self:ListConfigs(), Callback = function(value) selected = value end })
 	local nameBox = profiles:Textbox({ Placeholder = "Config name", NoSave = true })
@@ -3324,7 +3324,7 @@ function Window:BuildSettings(tab)
 	end })
 
 	local function storeAutoload() writeAutoload(autoloadOn and autoloadName or nil) end
-	local autoload = tab:Section({ Name = "Autoload", Icon = "cube", Side = 1 })
+	local autoload = tab:Section({ Name = "Autoload", Icon = "cube", Side = 2 })
 	autoload:Toggle({ Name = "Load on start", Default = autoloadOn, NoSave = true, Callback = function(value)
 		autoloadOn = value
 		storeAutoload()
