@@ -105,8 +105,8 @@ local Themes = {
 local ThemeOrder = { "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
-	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Element", "Element" },
-	{ "Gradient", "Gradient" }, { "Shadow", "Shadow" }, { "Hovered Element", "HoveredElement" },
+	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Elements", "Element" },
+	{ "Gradient", "Gradient" }, { "Shadow", "Shadow" }, { "Hovered Elements", "HoveredElement" },
 }
 local Casings = { "Normal", "Lower Case", "Upper Case", "Bold Case" }
 local Fonts = {
@@ -3266,6 +3266,25 @@ local function writeAutoload(name)
 end
 
 function Window:BuildSettings(tab)
+	-- Left: menu options, then configs. Right: themes.
+	local menu = tab:Section({ Name = "Menu", Icon = "gear", Side = 1 })
+	local menuBind = menu:Keybind({ Name = "Menu Key", Default = self.MenuKey, NoSave = true })
+	menuBind.OnKeyChanged = function() self.MenuKey = menuBind.Key end
+	menu:Toggle({ Name = "Watermark", Default = true, NoSave = true, Callback = function(value) self.Watermark.Visible = value end })
+	menu:Toggle({ Name = "Hotkey List", Default = true, NoSave = true, Callback = function(value) self.Hotkeys.Visible = value end })
+	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Inter", NoSave = true, Callback = function(value) self:SetFont(value) end })
+	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
+
+	local theming = tab:Section({ Name = "Themes", Icon = "palette", Side = 2 })
+	for _, pair in ThemeKeys do
+		local key = pair[2]
+		local color = theming:Colorpicker({ Name = pair[1], Default = Current[key], NoSave = true, Callback = function(value) self:SetThemeColor(key, value) end })
+		table.insert(self.ThemeRows, { Key = key, Color = color })
+	end
+	theming:Divider()
+	theming:Dropdown({ Name = "Themes", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value) self:ApplyTheme(value) end })
+	theming:Dropdown({ Name = "Casing", Options = Casings, Default = "Normal", NoSave = true, Callback = function(value) self:SetCasing(value) end })
+
 	local selected
 	local saved = readAutoload()
 	local autoloadOn, autoloadName = saved ~= nil, saved
@@ -3314,24 +3333,6 @@ function Window:BuildSettings(tab)
 		autoloadName = value
 		storeAutoload()
 	end })
-
-	local theming = tab:Section({ Name = "Theming", Icon = "cube", Side = 2 })
-	theming:Dropdown({ Name = "Theme", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value) self:ApplyTheme(value) end })
-	theming:Dropdown({ Name = "Casing", Options = Casings, Default = "Normal", NoSave = true, Callback = function(value) self:SetCasing(value) end })
-	theming:Divider()
-	for _, pair in ThemeKeys do
-		local key = pair[2]
-		local color = theming:Colorpicker({ Name = pair[1], Default = Current[key], NoSave = true, Callback = function(value) self:SetThemeColor(key, value) end })
-		table.insert(self.ThemeRows, { Key = key, Color = color })
-	end
-
-	local menu = tab:Section({ Name = "Menu", Icon = "cube", Side = 2 })
-	local menuBind = menu:Keybind({ Name = "Menu Key", Default = self.MenuKey, NoSave = true })
-	menuBind.OnKeyChanged = function() self.MenuKey = menuBind.Key end
-	menu:Toggle({ Name = "Watermark", Default = true, NoSave = true, Callback = function(value) self.Watermark.Visible = value end })
-	menu:Toggle({ Name = "Hotkey List", Default = true, NoSave = true, Callback = function(value) self.Hotkeys.Visible = value end })
-	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Inter", NoSave = true, Callback = function(value) self:SetFont(value) end })
-	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
 
 	if saved then
 		task.defer(function()
