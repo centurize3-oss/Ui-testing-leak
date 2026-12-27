@@ -1047,13 +1047,23 @@ end
 
 local function addInlineControls(section, item, options, name)
 	local keybind, color
-	if options.Color then
+	if options.Color and not options.Colors then
 		color = attachColor(section, item, { Default = options.Color, Alpha = options.ColorAlpha, Callback = options.ColorCallback })
 	end
 	if options.Keybind ~= nil then
 		keybind = attachKeybind(section, item, { Key = options.Keybind, Mode = options.KeybindMode, Name = options.KeybindName or name })
 	end
-	return keybind, color
+	-- Up to three swatches: Colors = { color, color, color } or { { Default = , Callback = }, ... }.
+	-- Added right to left, so they read in the order given.
+	local colors = {}
+	if options.Colors then
+		for i = math.min(#options.Colors, 3), 1, -1 do
+			local entry = options.Colors[i]
+			if typeof(entry) == "Color3" then entry = { Default = entry } end
+			colors[i] = attachColor(section, item, { Default = entry.Default, Alpha = entry.Alpha, Callback = entry.Callback })
+		end
+	end
+	return keybind, color or colors[1], colors
 end
 
 -- Every element joins configs automatically under Tab/Section/Name unless NoSave is set.
@@ -1127,7 +1137,7 @@ function Section:Toggle(options)
 
 	local hotkeyName = options.KeybindName or (name == "Enabled" and self.Name) or name
 	options.KeybindName = hotkeyName
-	toggle.Keybind, toggle.Color = addInlineControls(self, item, options, hotkeyName)
+	toggle.Keybind, toggle.Color, toggle.Colors = addInlineControls(self, item, options, hotkeyName)
 	if toggle.Keybind then
 		toggle.Keybind.OnPress = function()
 			if toggle.Keybind.Mode == "Hold" then toggle:Set(true) else toggle:Set(not toggle.Value) end
@@ -1142,6 +1152,9 @@ function Section:Toggle(options)
 	local flag = register(self, toggle, options, item)
 	if flag and toggle.Keybind then win.Flags[flag .. "/Key"] = toggle.Keybind end
 	if flag and toggle.Color then win.Flags[flag .. "/Color"] = toggle.Color end
+	if flag then
+		for i = 2, #toggle.Colors do win.Flags[flag .. "/Color" .. i] = toggle.Colors[i] end
+	end
 	return toggle
 end
 
@@ -3316,6 +3329,9 @@ function Window:BuildSettings(tab)
 	menuBind.OnKeyChanged = function() self.MenuKey = menuBind.Key end
 	menu:Toggle({ Name = "Watermark", Default = true, NoSave = true, Callback = function(value) self.Watermark.Visible = value end })
 	menu:Toggle({ Name = "Hotkey List", Default = true, NoSave = true, Callback = function(value) self.Hotkeys.Visible = value end })
+	if self.SetMenuButtonHidden then
+		menu:Toggle({ Name = "Hide Menu Button", NoSave = true, Callback = function(value) self:SetMenuButtonHidden(value) end })
+	end
 	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Inter", NoSave = true, Callback = function(value) self:SetFont(value) end })
 	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
 
@@ -3450,6 +3466,13 @@ function Window:_buildTouchButton(options)
 	caption.TextXAlignment = Enum.TextXAlignment.Center
 	caption.TextYAlignment = Enum.TextYAlignment.Center
 	button.MouseButton1Click:Connect(function() self:Toggle() end)
+
+	local outline = button:FindFirstChildOfClass("UIStroke")
+	function self:SetMenuButtonHidden(hidden)
+		button.BackgroundTransparency = hidden and 1 or 0
+		caption.TextTransparency = hidden and 1 or 0
+		if outline then outline.Enabled = not hidden end
+	end
 end
 
 -- A ring and dot that replace the system cursor while the window is open.
