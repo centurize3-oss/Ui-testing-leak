@@ -1597,7 +1597,12 @@ function Section:Preview(options)
 		Radius = Metrics.CardRadius, Border = "Outline",
 	}, item.Frame)
 
-	local view = new("ViewportFrame", { Size = Dim2(1, 0, 1, 0), BackgroundTransparency = 1 }, box)
+	for i = 1, 7 do
+		new("Frame", { Bg = "Outline", BackgroundTransparency = 0.5, Position = UDim2.new(i / 8, 0, 0, 0), Size = Dim2(0, 1, 1, 0) }, box)
+		new("Frame", { Bg = "Outline", BackgroundTransparency = 0.5, Position = UDim2.new(0, 0, i / 8, 0), Size = Dim2(1, 0, 0, 1) }, box)
+	end
+	local view = new("ViewportFrame", { Size = Dim2(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 2 }, box)
+	view.Ambient = Color3.fromRGB(190, 190, 200)
 	local world = Instance.new("WorldModel")
 	world.Parent = view
 	local camera = Instance.new("Camera")
@@ -1606,7 +1611,7 @@ function Section:Preview(options)
 	view.CurrentCamera = camera
 
 	local function caption(text, y)
-		local line = new("TextLabel", { Fg = "Text", Position = y, Size = Dim2(1, 0, 0, 16), Text = text, TextSize = 12, ZIndex = 2 }, box)
+		local line = new("TextLabel", { Fg = "Text", Position = y, Size = Dim2(1, 0, 0, 16), Text = text, TextSize = 12, ZIndex = 3 }, box)
 		line.TextXAlignment = Enum.TextXAlignment.Center
 		return line
 	end
@@ -1616,17 +1621,25 @@ function Section:Preview(options)
 	local preview = { Item = item }
 	local model, turn = nil, 0
 
+	-- The ring: an accent disc with a darker one set just above it.
+	local function disc()
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Cylinder
+		part.Anchored = true
+		part.Parent = world
+		return part
+	end
+	local ring, floor = disc(), disc()
+	ring.Material = Enum.Material.Neon
+	local base, clock = nil, 0
+
 	local function aim()
+		ring.Color, floor.Color = Current.Accent, Current.Element
 		if not model then return end
-		local frame, size = model:GetBoundingBox()
-		model:PivotTo(CFrame.Angles(0, turn - math.atan2(-frame.LookVector.X, -frame.LookVector.Z), 0) * model:GetPivot())
-		local centre, bounds = model:GetBoundingBox()
-		local distance = math.max(bounds.Y, bounds.X) * 2.3
-		-- Characters face -Z, so the camera sits on that side.
-		camera.CFrame = CFrame.lookAt(centre.Position + Vector3.new(0, 0, -distance), centre.Position)
+		local lift = math.sin(clock * 2) * 0.15
+		model:PivotTo(CFrame.new(0, lift, 0) * CFrame.Angles(0, turn, 0) * base)
 	end
 
-	-- Call this to redraw after your character changes outfit.
 	local function show(copy)
 		for _, inst in copy:GetDescendants() do
 			if inst:IsA("BaseScript") then inst:Destroy() end
@@ -1634,6 +1647,23 @@ function Section:Preview(options)
 		if model then model:Destroy() end
 		model = copy
 		model.Parent = world
+
+		-- Face the camera (-Z) and centre on the origin.
+		local facing = model:GetBoundingBox()
+		local yaw = math.atan2(-facing.LookVector.X, -facing.LookVector.Z)
+		model:PivotTo(CFrame.Angles(0, -yaw, 0) * model:GetPivot())
+		local centre, size = model:GetBoundingBox()
+		model:PivotTo(model:GetPivot() - centre.Position)
+		base = model:GetPivot()
+
+		local y, width = -size.Y / 2 - 0.6, math.max(size.X, 3) * 1.15
+		ring.Size, floor.Size = Vector3.new(0.12, width, width), Vector3.new(0.14, width * 0.86, width * 0.86)
+		local flat = CFrame.Angles(0, 0, math.pi / 2)
+		ring.CFrame, floor.CFrame = CFrame.new(0, y, 0) * flat, CFrame.new(0, y + 0.03, 0) * flat
+
+		-- Raised a little, so the ring reads as a circle on the ground.
+		local distance = math.max(size.Y, size.X) * 2.35
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, distance * 0.27, -distance), Vector3.new(0, -0.35, 0))
 		aim()
 	end
 	local function ownCopy()
@@ -1673,15 +1703,14 @@ function Section:Preview(options)
 	function preview:SetSubtitle(text) setText(subtitle, text) end
 
 	local dragging = false
-	if options.Spin then
-		table.insert(self.Window.Connections, game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if dragging or not self.Window.Visible or not self.Tab.Page.Visible then return end
-			turn += dt * 0.6
-			aim()
-		end))
-	end
+	table.insert(self.Window.Connections, game:GetService("RunService").Heartbeat:Connect(function(dt)
+		if not self.Window.Visible or not self.Tab.Page.Visible then return end
+		clock += dt
+		if options.Spin and not dragging then turn += dt * 0.6 end
+		aim()
+	end))
 
-	local hit = new("TextButton", { Size = Dim2(1, 0, 1, 0), ZIndex = 3 }, box)
+	local hit = new("TextButton", { Size = Dim2(1, 0, 1, 0), ZIndex = 4 }, box)
 	hit.InputBegan:Connect(function(input)
 		if not isClick(input) then return end
 		local last = mousePos().X
@@ -2469,8 +2498,6 @@ end
 function Window:_buildHeader(content)
 	local card = new("Frame", { Size = Dim2(1, 0, 0, HEADER_H + Metrics.Pad) }, content)
 	new("Frame", { Bg = "Outline", Position = Dim2(0, 0, 1, -1), Size = Dim2(1, 0, 0, 1) }, card)
-	local glow = new("Frame", { Bg = "Shadow", BackgroundTransparency = 0, Position = Dim2(0, 0, 1, 0), Size = Dim2(1, 0, 0, Metrics.Pad + 4), ZIndex = 3 }, card)
-	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.86, 1) }, glow)
 	local x = Metrics.Pad + 4
 	local title = label(card, { X = x, Y = 11, TextSize = 13, Weight = Enum.FontWeight.Bold, Right = 150, Truncate = Enum.TextTruncate.AtEnd })
 	local description = label(card, { Fg = "InactiveText", X = x, Y = 28, TextSize = 12, Right = 150, Truncate = Enum.TextTruncate.AtEnd })
