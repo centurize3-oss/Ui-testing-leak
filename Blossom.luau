@@ -1621,23 +1621,11 @@ function Section:Preview(options)
 	local preview = { Item = item }
 	local model, turn = nil, 0
 
-	-- The ring: an accent disc with a darker one set just above it.
-	local function disc()
-		local part = Instance.new("Part")
-		part.Shape = Enum.PartType.Cylinder
-		part.Anchored = true
-		part.Parent = world
-		return part
-	end
-	local ring, floor = disc(), disc()
-	ring.Material = Enum.Material.Neon
-	local base, clock = nil, 0
+	local base = nil
 
 	local function aim()
-		ring.Color, floor.Color = Current.Accent, Current.Element
 		if not model then return end
-		local lift = math.sin(clock * 2) * 0.15
-		model:PivotTo(CFrame.new(0, lift, 0) * CFrame.Angles(0, turn, 0) * base)
+		model:PivotTo(CFrame.Angles(0, turn, 0) * base)
 	end
 
 	local function show(copy)
@@ -1656,14 +1644,9 @@ function Section:Preview(options)
 		model:PivotTo(model:GetPivot() - centre.Position)
 		base = model:GetPivot()
 
-		local y, width = -size.Y / 2 - 0.6, math.max(size.X, 3) * 1.15
-		ring.Size, floor.Size = Vector3.new(0.12, width, width), Vector3.new(0.14, width * 0.86, width * 0.86)
-		local flat = CFrame.Angles(0, 0, math.pi / 2)
-		ring.CFrame, floor.CFrame = CFrame.new(0, y, 0) * flat, CFrame.new(0, y + 0.03, 0) * flat
 
-		-- Raised a little, so the ring reads as a circle on the ground.
-		local distance = math.max(size.Y, size.X) * 2.35
-		camera.CFrame = CFrame.lookAt(Vector3.new(0, distance * 0.27, -distance), Vector3.new(0, -0.35, 0))
+		local distance = math.max(size.Y, size.X) * 2.3
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, -distance), Vector3.zero)
 		aim()
 	end
 	local function ownCopy()
@@ -1705,7 +1688,6 @@ function Section:Preview(options)
 	local dragging = false
 	table.insert(self.Window.Connections, game:GetService("RunService").Heartbeat:Connect(function(dt)
 		if not self.Window.Visible or not self.Tab.Page.Visible then return end
-		clock += dt
 		if options.Spin and not dragging then turn += dt * 0.6 end
 		aim()
 	end))
