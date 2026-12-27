@@ -17,7 +17,7 @@
 	Every element returns an object with .Value and :Set(value, silent).
 
 	Options for Blossom.new: Title, Script, Build, Theme, MenuKey, Font (a font family string),
-	Icon (logo and watermark), ButtonText (phone button), CustomCursor (false to turn off), CursorImage, Size and MinSize (Vector2), Resizable (default true). Window:SetSize(width, height) resizes from code.
+	Icon (logo and watermark), ButtonText (phone button), CustomCursor (false to turn off), CursorImage, Silent, Size and MinSize (Vector2), Resizable (default true). Window:SetSize(width, height) resizes from code.
 ]]
 
 local Players = game:GetService("Players")
@@ -2469,6 +2469,8 @@ end
 function Window:_buildHeader(content)
 	local card = new("Frame", { Size = Dim2(1, 0, 0, HEADER_H + Metrics.Pad) }, content)
 	new("Frame", { Bg = "Outline", Position = Dim2(0, 0, 1, -1), Size = Dim2(1, 0, 0, 1) }, card)
+	local glow = new("Frame", { Bg = "Shadow", BackgroundTransparency = 0, Position = Dim2(0, 0, 1, 0), Size = Dim2(1, 0, 0, Metrics.Pad + 4), ZIndex = 3 }, card)
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.86, 1) }, glow)
 	local x = Metrics.Pad + 4
 	local title = label(card, { X = x, Y = 11, TextSize = 13, Weight = Enum.FontWeight.Bold, Right = 150, Truncate = Enum.TextTruncate.AtEnd })
 	local description = label(card, { Fg = "InactiveText", X = x, Y = 28, TextSize = 12, Right = 150, Truncate = Enum.TextTruncate.AtEnd })
@@ -2531,6 +2533,7 @@ function Window:SetHotkeyActive(object, active)
 end
 
 function Window:Notify(options)
+	if self.Quiet then return end
 	if type(options) == "string" then options = { Text = options } end
 	local frame = new("Frame", { Bg = "Background", Size = Offset(60, 28), Radius = Metrics.FloatRadius, Border = "Outline", Visible = false }, self.Notifications)
 	makeIcon(frame, options.Icon or "check", 14, function() return RGB(112, 205, 132) end, "Background", { Position = Offset(8, 7) })
@@ -3131,6 +3134,38 @@ function Window:CloseSearch()
 	search.Fader:Hide()
 end
 
+local SILENT_PATH = "Blossom/silent.txt"
+
+local function readSilent()
+	local ok, found = pcall(function() return isfile(SILENT_PATH) end)
+	return ok and found == true
+end
+
+local function writeSilent(on)
+	pcall(function()
+		if on then
+			if not isfolder("Blossom") then makefolder("Blossom") end
+			writefile(SILENT_PATH, "1")
+		elseif isfile(SILENT_PATH) then
+			delfile(SILENT_PATH)
+		end
+	end)
+end
+
+-- Opens with no animation.
+function Window:_showSilently()
+	self.Visible = true
+	self.ModalButton.Visible = true
+	if (self.Fit or 1) < 1 then
+		self.Scale.Parent = self.Holder
+		self.Scale.Scale = self.Fit
+	else
+		self.Scale.Parent = nil
+	end
+	self.Holder.Visible = true
+	self.Watermark.Visible, self.Hotkeys.Visible = true, true
+end
+
 function Window:SetVisible(visible)
 	if self.Visible == visible then return end
 	self.Visible = visible
@@ -3325,7 +3360,7 @@ function Window:BuildSettings(tab)
 
 	local function storeAutoload() writeAutoload(autoloadOn and autoloadName or nil) end
 	local autoload = tab:Section({ Name = "Autoload", Icon = "cube", Side = 2 })
-	autoload:Toggle({ Name = "Load on start", Default = autoloadOn, NoSave = true, Callback = function(value)
+	autoload:Toggle({ Name = "Auto Load", Default = autoloadOn, NoSave = true, Callback = function(value)
 		autoloadOn = value
 		storeAutoload()
 	end })
@@ -3333,6 +3368,7 @@ function Window:BuildSettings(tab)
 		autoloadName = value
 		storeAutoload()
 	end })
+	autoload:Toggle({ Name = "Silent Load", Default = readSilent(), NoSave = true, Callback = writeSilent })
 
 	if saved then
 		task.defer(function()
@@ -3671,10 +3707,20 @@ function Blossom.new(options)
 	Jobs[perFrame] = true
 	table.insert(win.Jobs, perFrame)
 
+	-- Silent Load: no opening animation, and no notifications while starting up.
+	local silent = options.Silent or readSilent()
+	if silent then
+		win.Quiet = true
+		task.delay(3, function() win.Quiet = false end)
+	end
 	holder.Visible, win.Visible = false, false
 	win.Watermark.Visible, win.Hotkeys.Visible = false, false
 	task.defer(function()
 		if win.Screen.Parent == nil then return end
+		if silent then
+			win:_showSilently()
+			return
+		end
 		win:SetVisible(true)
 		newFader(win.Watermark):Show()
 		newFader(win.Hotkeys):Show()
