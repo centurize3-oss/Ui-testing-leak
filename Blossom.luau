@@ -17,7 +17,7 @@
 	Every element returns an object with .Value and :Set(value, silent).
 
 	Options for Blossom.new: Title, Script, Build, Theme, MenuKey, Font (a font family string),
-	Icon (logo and watermark), ButtonText (phone button), CustomCursor (false to turn off), CursorImage, Silent, Size and MinSize (Vector2), Resizable (default true). Window:SetSize(width, height) resizes from code.
+	Icon (logo and watermark), ButtonText (phone button), CustomCursor (false to turn off), CursorImage, Silent, Banner (wide sidebar logo, asset ID), Size and MinSize (Vector2), Resizable (default true). Window:SetSize(width, height) resizes from code.
 ]]
 
 local Players = game:GetService("Players")
@@ -3591,8 +3591,20 @@ function Blossom.new(options)
 
 	local sidebar = new("Frame", { Size = Dim2(0, Metrics.SidebarW, 1, 0) }, root)
 	win.Sidebar = sidebar
-	makeIcon(sidebar, options.Icon or "logo", 20, "Accent", "Background", { Position = Offset(Metrics.Pad * 2, 15) })
-	label(sidebar, { Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = 51, Y = 11, RowH = 28, W = 85 })
+	if options.Banner then
+		-- One wide picture instead of the icon and title. The file is square with the art across
+		-- the middle, so Crop trims the empty space above and below.
+		local width = Metrics.SidebarW - Metrics.Pad * 2
+		local banner = options.Banner
+		if type(banner) == "number" then banner = "rbxthumb://type=Asset&id=" .. banner .. "&w=420&h=420" end
+		new("ImageLabel", {
+			Position = Offset(Metrics.Pad, 5), Size = Offset(width, math.ceil(width / 2.75)),
+			ScaleType = Enum.ScaleType.Crop, Image = banner,
+		}, sidebar)
+	else
+		makeIcon(sidebar, options.Icon or "logo", 20, "Accent", "Background", { Position = Offset(Metrics.Pad * 2, 15) })
+		label(sidebar, { Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = 51, Y = 11, RowH = 28, W = 85 })
+	end
 	win.Indicator = new("Frame", { Bg = "Inline", Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = "Outline", Visible = false }, sidebar)
 	local searchButton = new("TextButton", {
 		Position = Dim2(0, Metrics.Pad + 1, 1, -(Metrics.Pad + Metrics.SearchH) + 1), Size = Offset(Metrics.TabW - 2, Metrics.SearchH - 2), Radius = Metrics.PillRadius, Border = "Outline", BackgroundTransparency = 0,
